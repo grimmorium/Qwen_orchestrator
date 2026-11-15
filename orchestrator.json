@@ -1,0 +1,38 @@
+{
+  "context": {
+    "hard_limit": 140000,
+    "drop_ratio": 0.85
+  },
+  "qwen": {
+    "wall_time": "90m"
+  },
+  "limits": {
+    "max_sessions_per_task": 20,
+    "planner_attempts": 3,
+    "stall_sessions": 2,
+    "acceptance_timeout_s": 900
+  },
+  "prompts": {
+    "dir": "prompts",
+    "max_reads_per_turn": 3,
+    "session_budget_ratio": 0.87,
+    "subtask_files": "1-2",
+    "notes_max_lines": 60
+  },
+  "commits": {
+    "plan": "plan",
+    "base": "base task {tid}",
+    "session": "task {tid} session {n} {status}",
+    "done": "task {tid} done",
+    "handoff": "task {tid} handoff {status}"
+  },
+  "notify": {
+    "enabled": false,
+    "to": "",
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "timeout_s": 20,
+    "subject_prefix": "[orchestrator]",
+    "events": ["plan", "task_done", "task_blocked", "final", "crash"]
+  }
+}
