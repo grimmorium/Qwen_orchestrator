@@ -1,6 +1,6 @@
 {
   "context": {
-    "hard_limit": 140000,
+    "hard_limit": 250000,
     "drop_ratio": 0.85
   },
   "qwen": {
@@ -27,10 +27,10 @@
     "handoff": "task {tid} handoff {status}"
   },
   "notify": {
-    "enabled": false,
+    "enabled": true,
     "to": "",
     "smtp_host": "smtp.gmail.com",
-    "smtp_port": 587,
+    "smtp_port": 465,
     "timeout_s": 20,
     "subject_prefix": "[orchestrator]",
     "events": ["plan", "task_done", "task_blocked", "final", "crash"]

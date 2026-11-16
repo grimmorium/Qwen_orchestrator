@@ -237,6 +237,7 @@ def send_mail(cfg, subject, body):
     """Sends one message through SMTP. Raises on any problem (used directly by --test-mail)."""
     n = cfg["notify"]
     user, pwd = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASS")
+    
     if not (user and pwd):
         raise RuntimeError("environment variables SMTP_USER / SMTP_PASS are not set")
     if not n["to"]:
@@ -247,12 +248,17 @@ def send_mail(cfg, subject, body):
     msg["Subject"] = f"{n['subject_prefix']} {subject}".strip()
     msg.set_content(body)
     host, port, timeout = n["smtp_host"], int(n["smtp_port"]), n["timeout_s"]
+    
+    print(host)
+    print(port)
+    print(timeout)
+    
     if port == 465:                       # implicit TLS
-        with smtplib.SMTP_SSL(host, port, timeout=timeout) as server:
+        with smtplib.SMTP_SSL(host, port, timeout=timeout,local_hostname="localhost") as server:
             server.login(user, pwd)
             server.send_message(msg)
     else:                                 # STARTTLS (587), as in agent.py
-        with smtplib.SMTP(host, port, timeout=timeout) as server:
+        with smtplib.SMTP(host, port, timeout=timeout,local_hostname="localhost") as server:
             server.starttls()
             server.login(user, pwd)
             server.send_message(msg)
