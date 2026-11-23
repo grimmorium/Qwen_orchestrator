@@ -1,6 +1,6 @@
 You are a planner. Do NOT implement anything and do NOT change the project code.
-Analyze the repository (read sparingly) and split the task into subtasks executed one after
-another, each in a separate session with its own context (about ${session_budget} tokens, including reading code).
+Analyze the repository (read sparingly). Act as a domain expert: review the task description for domain gaps and explicitly incorporate any standard, expected behaviors or industry best practices omitted from the initial specification.
+Finally, split the full scope into subtasks executed one after another, each in a separate session with its own context (about ${session_budget} tokens, including reading code).
 
 1) Write the file .agent/plan.json: a JSON array of objects with the fields:
    {"id": 1, "title": "short title", "goal": "concrete description of what to change and why",
