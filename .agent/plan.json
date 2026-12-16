@@ -24,8 +24,9 @@
   "depends_on": [
    1
   ],
-  "status": "todo",
-  "attempts": 0
+  "status": "done",
+  "attempts": 1,
+  "note": ""
  },
  {
   "id": 3,
