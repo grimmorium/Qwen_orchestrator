@@ -1,22 +1,26 @@
 {
-  "completed_steps": [1],
-  "current_step": 1,
-  "files_modified": ["orchestrator.py", "tests/test_usage.py"],
+  "completed_steps": [
+    "1: Token-rate helpers and unit tests",
+    "2: Collect prompt/gen token totals and wall time in run_session()"
+  ],
+  "current_step": "Subtask 2 complete and acceptance-verified; next is subtask 3 (show PROMPT EVALUATION / TOKEN GENERATION rates per session)",
+  "files_modified": [
+    "orchestrator.py"
+  ],
   "decisions": [
-    "fmt_rate() guards with `seconds <= 0` so both zero and negative durations return '0.00' (never ZeroDivisionError).",
-    "new_usage_totals() returns a fresh dict each call: {'prompt': 0, 'gen': 0, 'seconds': 0.0}.",
-    "Helpers placed directly after fmt_tokens() in orchestrator.py; no existing behaviour touched.",
-    "tests/test_usage.py inserts repo root into sys.path itself and ends with unittest.main(); stdlib unittest only."
+    "run_session() now returns {status, ctx, text, prompt, gen, seconds}; existing keys unchanged",
+    "t0 = time.time() just before subprocess.Popen; elapsed = time.time() - t0 immediately after p.wait()",
+    "prompt/gen accumulated only from assistant events where input_tokens or output_tokens is non-zero (all-zero usage events skipped); cache_read_input_tokens and total_tokens ignored on purpose",
+    "watchdog block kept under its original `if n:` guard so COMPACTED/KILLED/ctx.txt/[tag] ctx= behaviour is identical; accumulation uses a separate `if n or g:` guard"
   ],
   "next_actions": [
-    "Step 2: collect prompt/gen token totals and wall time in run_session()",
-    "Step 3: show PROMPT EVALUATION / TOKEN GENERATION rates per session",
-    "Step 4: run-wide token totals in SUMMARY and e-mail reports",
-    "Step 5: document the token split output in README.md"
+    "Subtask 3: display PROMPT EVALUATION / TOKEN GENERATION rates per session via fmt_rate()",
+    "Subtask 4: run-wide totals in SUMMARY and e-mail reports via new_usage_totals()",
+    "Subtask 5: document the token split output in README.md"
   ],
   "pitfalls": [
-    "Importing orchestrator is safe (module level only defines constants; main guarded by __name__).",
-    "Many assistant events report all-zero usage - later steps must skip them when summing.",
-    "Events have no timestamps; tok/s must use wall time measured around each session."
+    "Do not merge the accumulation guard into the watchdog `if n:` - an event with input_tokens=0 but output_tokens>0 would falsely trigger COMPACTED",
+    "Many assistant events report all-zero usage; they must be skipped when summing (verified against .agent/logs/plan_1.jsonl)",
+    ".agent/state.json was missing at session start (deleted in git); recreated fresh - do not expect prior-session fields"
   ]
 }

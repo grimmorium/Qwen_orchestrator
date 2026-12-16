@@ -330,7 +330,7 @@ def plan_lines(plan):
 # ---------------------------------------------------------------- qwen session
 
 def run_session(cfg, root, prompt, tag):
-    """Runs a single session. Returns dict(status, ctx, text).
+    """Runs a single session. Returns dict(status, ctx, text, prompt, gen, seconds).
     status: DONE | BLOCKED | KILLED | COMPACTED | TIMEOUT | ERROR | CRASHED"""
     hard_limit = cfg["context"]["hard_limit"]
     drop_ratio = cfg["context"]["drop_ratio"]
@@ -343,9 +343,11 @@ def run_session(cfg, root, prompt, tag):
     env = dict(os.environ, QWEN_CODE_SUPPRESS_YOLO_WARNING="1")
     out_log = open(ag / "logs" / f"{tag}.jsonl", "w", encoding="utf-8")
     err_log = open(ag / "logs" / f"{tag}.err", "w", encoding="utf-8")
+    t0 = time.time()
     p = subprocess.Popen(cmd, cwd=root, env=env, stdout=subprocess.PIPE, stderr=err_log,
                          text=True, encoding="utf-8", errors="replace")
     ctx = prev = 0
+    prompt = gen = 0
     result = None
     status = None
     for line in p.stdout:
@@ -356,7 +358,13 @@ def run_session(cfg, root, prompt, tag):
             continue
         t = ev.get("type")
         if t == "assistant":
-            n = (ev.get("message", {}).get("usage") or {}).get("input_tokens") or 0
+            usage = ev.get("message", {}).get("usage") or {}
+            n = usage.get("input_tokens") or 0
+            g = usage.get("output_tokens") or 0
+            # many assistant events report all-zero usage; count only real ones
+            if n or g:
+                prompt += n
+                gen += g
             if n:
                 if prev and n < prev * drop_ratio:
                     status = "COMPACTED"
@@ -371,6 +379,7 @@ def run_session(cfg, root, prompt, tag):
         elif t == "result":
             result = ev
     p.wait()
+    elapsed = time.time() - t0
     out_log.close()
     err_log.close()
     text = ""
@@ -382,7 +391,8 @@ def run_session(cfg, root, prompt, tag):
         else:
             text = result.get("result") or ""
             status = "BLOCKED" if "BLOCKED" in text[-400:] else "DONE"
-    return {"status": status, "ctx": ctx, "text": text}
+    return {"status": status, "ctx": ctx, "text": text,
+            "prompt": prompt, "gen": gen, "seconds": elapsed}
 
 
 # ---------------------------------------------------------------- plan

@@ -1,3 +1,4 @@
 # Journal
 
 - [step 1] Added fmt_rate() and new_usage_totals() helpers to orchestrator.py next to fmt_tokens(); created tests/test_usage.py (stdlib unittest, sys.path insert + __main__ guard); acceptance `python tests\test_usage.py` passes: Ran 6 tests - OK.
+- [subtask 2] run_session(): added t0=time.time() before Popen and elapsed after p.wait(); accumulate prompt+=input_tokens / gen+=output_tokens only from non-zero usage events (separate `if n or g:` guard, watchdog `if n:` untouched); return dict extended to {status, ctx, text, prompt, gen, seconds}; acceptance py_compile + inspect assert passes, tests/test_usage.py still OK; recreated missing .agent/state.json.
