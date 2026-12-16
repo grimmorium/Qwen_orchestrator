@@ -193,6 +193,18 @@ def fmt_tokens(tokens):
     return f"{max(1, round(tokens / step) * step // 1000)}k"
 
 
+def fmt_rate(tokens, seconds):
+    """Average tokens per second in '0.00' format; never divides by zero."""
+    if seconds <= 0:
+        return "0.00"
+    return f"{tokens / seconds:.2f}"
+
+
+def new_usage_totals():
+    """Run-wide token accumulator: prompt-evaluated, generated tokens and wall time."""
+    return {"prompt": 0, "gen": 0, "seconds": 0.0}
+
+
 def common_vars(cfg):
     p, hard_limit = cfg["prompts"], cfg["context"]["hard_limit"]
     return {

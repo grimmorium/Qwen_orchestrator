@@ -1,0 +1,22 @@
+{
+  "completed_steps": [1],
+  "current_step": 1,
+  "files_modified": ["orchestrator.py", "tests/test_usage.py"],
+  "decisions": [
+    "fmt_rate() guards with `seconds <= 0` so both zero and negative durations return '0.00' (never ZeroDivisionError).",
+    "new_usage_totals() returns a fresh dict each call: {'prompt': 0, 'gen': 0, 'seconds': 0.0}.",
+    "Helpers placed directly after fmt_tokens() in orchestrator.py; no existing behaviour touched.",
+    "tests/test_usage.py inserts repo root into sys.path itself and ends with unittest.main(); stdlib unittest only."
+  ],
+  "next_actions": [
+    "Step 2: collect prompt/gen token totals and wall time in run_session()",
+    "Step 3: show PROMPT EVALUATION / TOKEN GENERATION rates per session",
+    "Step 4: run-wide token totals in SUMMARY and e-mail reports",
+    "Step 5: document the token split output in README.md"
+  ],
+  "pitfalls": [
+    "Importing orchestrator is safe (module level only defines constants; main guarded by __name__).",
+    "Many assistant events report all-zero usage - later steps must skip them when summing.",
+    "Events have no timestamps; tok/s must use wall time measured around each session."
+  ]
+}
