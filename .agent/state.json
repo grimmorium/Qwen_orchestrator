@@ -1,26 +1,19 @@
 {
-  "completed_steps": [
-    "1: Token-rate helpers and unit tests",
-    "2: Collect prompt/gen token totals and wall time in run_session()"
-  ],
-  "current_step": "Subtask 2 complete and acceptance-verified; next is subtask 3 (show PROMPT EVALUATION / TOKEN GENERATION rates per session)",
-  "files_modified": [
-    "orchestrator.py"
-  ],
-  "decisions": [
-    "run_session() now returns {status, ctx, text, prompt, gen, seconds}; existing keys unchanged",
-    "t0 = time.time() just before subprocess.Popen; elapsed = time.time() - t0 immediately after p.wait()",
-    "prompt/gen accumulated only from assistant events where input_tokens or output_tokens is non-zero (all-zero usage events skipped); cache_read_input_tokens and total_tokens ignored on purpose",
-    "watchdog block kept under its original `if n:` guard so COMPACTED/KILLED/ctx.txt/[tag] ctx= behaviour is identical; accumulation uses a separate `if n or g:` guard"
-  ],
-  "next_actions": [
-    "Subtask 3: display PROMPT EVALUATION / TOKEN GENERATION rates per session via fmt_rate()",
-    "Subtask 4: run-wide totals in SUMMARY and e-mail reports via new_usage_totals()",
-    "Subtask 5: document the token split output in README.md"
-  ],
-  "pitfalls": [
-    "Do not merge the accumulation guard into the watchdog `if n:` - an event with input_tokens=0 but output_tokens>0 would falsely trigger COMPACTED",
-    "Many assistant events report all-zero usage; they must be skipped when summing (verified against .agent/logs/plan_1.jsonl)",
-    ".agent/state.json was missing at session start (deleted in git); recreated fresh - do not expect prior-session fields"
-  ]
+ "completed_steps": ["1", "2", "3"],
+ "current_step": "3",
+ "files_modified": ["orchestrator.py"],
+ "decisions": [
+  "Added shared helper fmt_usage(res) next to fmt_rate; prints 'PROMPT EVALUATION: N tok @ X.XX tok/s | TOKEN GENERATION: N tok @ X.XX tok/s' with rates via fmt_rate (0.00 format, never divides by zero).",
+  "Appended the snippet with a ' | ' separator to the planner log in make_plan() and to the work-session log line in run_task().",
+  "Added one new handoff log line after the handoff run_session() call (before its git_commit): \"subtask {tid}, handoff session: {status} | ...\" - includes status as required."
+ ],
+ "next_actions": [
+  "Subtask 4: thread run-wide token totals through make_plan/run_task and print them in SUMMARY and e-mail bodies.",
+  "Subtask 5: document the token split output in README.md."
+ ],
+ "pitfalls": [
+  ".agent/state.json is deleted by run_task() at task start; recreate it when missing.",
+  "fmt_usage expects a run_session() result dict with 'prompt', 'gen', 'seconds' keys - do not pass other dicts to it.",
+  "orchestrator.json holds the user's own uncommitted edits - never revert or reformat it."
+ ]
 }

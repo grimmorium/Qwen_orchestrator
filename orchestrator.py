@@ -200,6 +200,14 @@ def fmt_rate(tokens, seconds):
     return f"{tokens / seconds:.2f}"
 
 
+def fmt_usage(res):
+    """Shared one-line token split for console output (planner, work and handoff sessions)."""
+    return (f"PROMPT EVALUATION: {res['prompt']} tok @ "
+            f"{fmt_rate(res['prompt'], res['seconds'])} tok/s | "
+            f"TOKEN GENERATION: {res['gen']} tok @ "
+            f"{fmt_rate(res['gen'], res['seconds'])} tok/s")
+
+
 def new_usage_totals():
     """Run-wide token accumulator: prompt-evaluated, generated tokens and wall time."""
     return {"prompt": 0, "gen": 0, "seconds": 0.0}
@@ -433,7 +441,7 @@ def make_plan(cfg, root, task_text):
         if err:
             prompt += f"\n\nThe previous attempt produced an invalid plan file: {err}. Fix it."
         res = run_session(cfg, root, prompt, f"plan_{n}")
-        log(f"planner: {res['status']} (ctx {res['ctx']})")
+        log(f"planner: {res['status']} (ctx {res['ctx']}) | {fmt_usage(res)}")
         try:
             plan = load_plan(root)
             err = validate_plan(plan)
@@ -535,7 +543,8 @@ def run_task(cfg, root, task_text, task):
         sha = git_commit(root, commit_msg(cfg, "session", tid=tid, n=n, status=res["status"]))
         changed = sh(f"git diff --stat {last_sha} {sha}", root).stdout.strip()
         last_sha = sha
-        log(f"subtask {tid}, session {n}: {res['status']}, ctx={res['ctx']}, changes={'yes' if changed else 'no'}")
+        log(f"subtask {tid}, session {n}: {res['status']}, ctx={res['ctx']}, "
+            f"changes={'yes' if changed else 'no'} | {fmt_usage(res)}")
 
         st = res["status"]
         if st == "BLOCKED":
@@ -558,6 +567,7 @@ def run_task(cfg, root, task_text, task):
         else:
             if st in ("KILLED", "COMPACTED", "TIMEOUT"):
                 h = run_session(cfg, root, handoff_prompt(cfg, root, task, base), f"{tag}_handoff")
+                log(f"subtask {tid}, handoff session: {h['status']} | {fmt_usage(h)}")
                 git_commit(root, commit_msg(cfg, "handoff", tid=tid, status=h["status"]))
             else:                       # ERROR / CRASHED: e.g. server unavailable
                 log("session error; waiting 30 s (check llama-server and the logs in .agent/logs)")
