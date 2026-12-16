@@ -69,7 +69,8 @@
   "depends_on": [
    4
   ],
-  "status": "todo",
-  "attempts": 0
+  "status": "done",
+  "attempts": 1,
+  "note": ""
  }
 ]
