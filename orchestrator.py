@@ -213,6 +213,13 @@ def new_usage_totals():
     return {"prompt": 0, "gen": 0, "seconds": 0.0}
 
 
+def add_usage(totals, res):
+    """Add one session's token stats (prompt/gen/wall seconds) into the run-wide totals."""
+    totals["prompt"] += res["prompt"]
+    totals["gen"] += res["gen"]
+    totals["seconds"] += res["seconds"]
+
+
 def common_vars(cfg):
     p, hard_limit = cfg["prompts"], cfg["context"]["hard_limit"]
     return {
@@ -433,7 +440,7 @@ def validate_plan(plan):
     return None
 
 
-def make_plan(cfg, root, task_text):
+def make_plan(cfg, root, task_text, totals):
     err = ""
     for n in range(1, cfg["limits"]["planner_attempts"] + 1):
         (root / ".agent" / "plan.json").unlink(missing_ok=True)
@@ -441,6 +448,7 @@ def make_plan(cfg, root, task_text):
         if err:
             prompt += f"\n\nThe previous attempt produced an invalid plan file: {err}. Fix it."
         res = run_session(cfg, root, prompt, f"plan_{n}")
+        add_usage(totals, res)
         log(f"planner: {res['status']} (ctx {res['ctx']}) | {fmt_usage(res)}")
         try:
             plan = load_plan(root)
@@ -502,7 +510,7 @@ def handoff_prompt(cfg, root, task, base):
 
 # ---------------------------------------------------------------- subtask
 
-def finish_task(cfg, root, task, status, note, sessions, base):
+def finish_task(cfg, root, task, status, note, sessions, base, totals):
     """Records the final status of a subtask (done | blocked) and sends the e-mail."""
     tid = task["id"]
     set_status(root, tid, status, note)
@@ -520,6 +528,10 @@ def finish_task(cfg, root, task, status, note, sessions, base):
              f"Sessions: {sessions}"]
     if note:
         lines.append(f"Reason:   {note}")
+    lines += [f"Prompt evaluation: {totals['prompt']} tok "
+              f"({fmt_rate(totals['prompt'], totals['seconds'])} tok/s avg)",
+              f"Token generation: {totals['gen']} tok "
+              f"({fmt_rate(totals['gen'], totals['seconds'])} tok/s avg)"]
     lines += ["", "Changes in this subtask (git diff --stat):", diff_stat(root, base)]
     if status != "done":
         lines += ["", "The run stops here. To retry: fix the cause, set this subtask's \"status\" "
@@ -527,7 +539,7 @@ def finish_task(cfg, root, task, status, note, sessions, base):
     notify(cfg, f"task_{status}", subject, "\n".join(lines))
 
 
-def run_task(cfg, root, task_text, task):
+def run_task(cfg, root, task_text, task, totals):
     ag = root / ".agent"
     lim = cfg["limits"]
     tid = task["id"]
@@ -540,6 +552,7 @@ def run_task(cfg, root, task_text, task):
     for n in range(1, lim["max_sessions_per_task"] + 1):
         tag = f"t{tid}_s{n}"
         res = run_session(cfg, root, build_prompt(cfg, root, task_text, task, mode, extra, base), tag)
+        add_usage(totals, res)
         sha = git_commit(root, commit_msg(cfg, "session", tid=tid, n=n, status=res["status"]))
         changed = sh(f"git diff --stat {last_sha} {sha}", root).stdout.strip()
         last_sha = sha
@@ -548,7 +561,7 @@ def run_task(cfg, root, task_text, task):
 
         st = res["status"]
         if st == "BLOCKED":
-            finish_task(cfg, root, task, "blocked", res["text"][-300:], n, base)
+            finish_task(cfg, root, task, "blocked", res["text"][-300:], n, base, totals)
             return False
         if st == "DONE":
             ok = True
@@ -561,12 +574,13 @@ def run_task(cfg, root, task_text, task):
                     ok, extra = False, "the acceptance command exceeded its time limit"
                 log(f"acceptance: {'OK' if ok else 'FAILED'}")
             if ok:
-                finish_task(cfg, root, task, "done", "", n, base)
+                finish_task(cfg, root, task, "done", "", n, base, totals)
                 return True
             mode = "fix"
         else:
             if st in ("KILLED", "COMPACTED", "TIMEOUT"):
                 h = run_session(cfg, root, handoff_prompt(cfg, root, task, base), f"{tag}_handoff")
+                add_usage(totals, h)
                 log(f"subtask {tid}, handoff session: {h['status']} | {fmt_usage(h)}")
                 git_commit(root, commit_msg(cfg, "handoff", tid=tid, status=h["status"]))
             else:                       # ERROR / CRASHED: e.g. server unavailable
@@ -577,10 +591,10 @@ def run_task(cfg, root, task_text, task):
         stalls = 0 if changed else stalls + 1
         if stalls >= lim["stall_sessions"]:
             finish_task(cfg, root, task, "blocked",
-                        f"no progress in {lim['stall_sessions']} consecutive sessions", n, base)
+                        f"no progress in {lim['stall_sessions']} consecutive sessions", n, base, totals)
             log(f"subtask {tid}: no progress, stopping")
             return False
-    finish_task(cfg, root, task, "blocked", f"exceeded {lim['max_sessions_per_task']} sessions", n, base)
+    finish_task(cfg, root, task, "blocked", f"exceeded {lim['max_sessions_per_task']} sessions", n, base, totals)
     return False
 
 
@@ -627,6 +641,7 @@ def run(cfg, root, a):
     if not task_text:
         sys.exit("No task description: provide --task-file")
 
+    totals = new_usage_totals()  # run-wide token stats; intentionally not persisted across runs
     plan = None
     try:
         plan = load_plan(root)
@@ -638,7 +653,7 @@ def run(cfg, root, a):
         log("resuming existing plan")
     else:
         log("creating plan")
-        plan = make_plan(cfg, root, task_text)
+        plan = make_plan(cfg, root, task_text, totals)
         notify(cfg, "plan", f"{root.name}: plan ready ({len(plan)} subtasks)",
                "\n".join([mail_header(root), "", "Subtasks:"] + plan_lines(plan)))
 
@@ -648,7 +663,7 @@ def run(cfg, root, a):
         todo = [t for t in plan if t["status"] == "todo" and set(t["depends_on"]) <= done]
         if not todo:
             break
-        if not run_task(cfg, root, task_text, todo[0]):
+        if not run_task(cfg, root, task_text, todo[0], totals):
             break
 
     plan = load_plan(root)
@@ -656,6 +671,10 @@ def run(cfg, root, a):
     lines = plan_lines(plan)
     for ln in lines:
         print("  " + ln)
+    print(f"Tokens this run: PROMPT EVALUATION {totals['prompt']} tok @ "
+          f"{fmt_rate(totals['prompt'], totals['seconds'])} tok/s | "
+          f"TOKEN GENERATION {totals['gen']} tok @ "
+          f"{fmt_rate(totals['gen'], totals['seconds'])} tok/s (avg over session wall time)")
     counts = Counter(t["status"] for t in plan)
     all_done = counts["done"] == len(plan)
     if all_done:
@@ -663,7 +682,12 @@ def run(cfg, root, a):
     else:
         subject = (f"{root.name}: finished with problems ({counts['done']}/{len(plan)} done, "
                    f"{counts['blocked']} blocked, {counts['todo']} not started)")
-    notify(cfg, "final", subject, "\n".join([mail_header(root), "", "SUMMARY"] + lines))
+    notify(cfg, "final", subject, "\n".join(
+        [mail_header(root), "", "SUMMARY"] + lines +
+        ["", f"Prompt evaluation: {totals['prompt']} tok "
+             f"({fmt_rate(totals['prompt'], totals['seconds'])} tok/s avg)",
+         f"Token generation: {totals['gen']} tok "
+         f"({fmt_rate(totals['gen'], totals['seconds'])} tok/s avg)"]))
     sys.exit(0 if all_done else 1)
 
 
