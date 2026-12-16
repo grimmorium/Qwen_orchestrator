@@ -9,8 +9,9 @@
   ],
   "acceptance": "python tests\\test_usage.py",
   "depends_on": [],
-  "status": "todo",
-  "attempts": 0
+  "status": "done",
+  "attempts": 1,
+  "note": ""
  },
  {
   "id": 2,
