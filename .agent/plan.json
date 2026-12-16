@@ -1,0 +1,71 @@
+[
+ {
+  "id": 1,
+  "title": "Token-rate helpers and unit tests",
+  "goal": "Add two small pure helpers to orchestrator.py next to fmt_tokens(): (1) fmt_rate(tokens, seconds) -> f\"{tokens / seconds:.2f}\" when seconds > 0, else the string \"0.00\" (must never raise ZeroDivisionError); (2) new_usage_totals() -> {\"prompt\": 0, \"gen\": 0, \"seconds\": 0.0}, the accumulator used by later subtasks for run-wide token stats. Create tests/test_usage.py using stdlib unittest only (no pytest): the file must insert the repo root into sys.path itself (sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))) and end with if __name__ == \"__main__\": unittest.main() so it runs directly. Cover: fmt_rate(1234, 10) == \"123.40\"; fmt_rate(5, 0) == \"0.00\"; fmt_rate(5, -1) == \"0.00\"; fmt_rate(1, 3) == \"0.33\" (two-decimal '0.00' format); new_usage_totals() returns the three keys with initial values 0/0/0.0. Do not change any existing behaviour of orchestrator.py.",
+  "files": [
+   "orchestrator.py",
+   "tests/test_usage.py"
+  ],
+  "acceptance": "python tests\\test_usage.py",
+  "depends_on": [],
+  "status": "todo",
+  "attempts": 0
+ },
+ {
+  "id": 2,
+  "title": "Collect prompt/gen token totals and wall time in run_session()",
+  "goal": "In orchestrator.py extend run_session() to measure usage per session. Verified stream-json schema (see .agent/logs/plan_1.jsonl): assistant events carry message.usage = {input_tokens, output_tokens, cache_read_input_tokens, total_tokens}; many events report all-zero values and must be skipped when summing; events have NO timestamps. Implementation: record t0 = time.time() just before subprocess.Popen and elapsed = time.time() - t0 after p.wait(); inside the existing event loop accumulate prompt += usage.input_tokens and gen += usage.output_tokens only from events where input_tokens or output_tokens is non-zero (ignore cache_read_input_tokens and total_tokens on purpose). Extend the returned dict to {\"status\", \"ctx\", \"text\", \"prompt\", \"gen\", \"seconds\"} keeping existing keys unchanged. The context watchdog logic (hard_limit kill, drop_ratio COMPACTED, ctx.txt write, '[tag] ctx=' print) must stay behaviourally identical - this subtask only adds accounting.",
+  "files": [
+   "orchestrator.py"
+  ],
+  "acceptance": "python -m py_compile orchestrator.py && python -c \"import inspect, orchestrator as o; s = inspect.getsource(o.run_session); assert 'output_tokens' in s and 'time.time()' in s\"",
+  "depends_on": [
+   1
+  ],
+  "status": "todo",
+  "attempts": 0
+ },
+ {
+  "id": 3,
+  "title": "Show PROMPT EVALUATION / TOKEN GENERATION rates per session",
+  "goal": "In orchestrator.py surface the new run_session() fields ('prompt', 'gen', 'seconds') in the console output. Define one shared formatting snippet used by all call sites, e.g. f\"PROMPT EVALUATION: {res['prompt']} tok @ {fmt_rate(res['prompt'], res['seconds'])} tok/s | TOKEN GENERATION: {res['gen']} tok @ {fmt_rate(res['gen'], res['seconds'])} tok/s\" (labels exactly 'PROMPT EVALUATION' and 'TOKEN GENERATION', rates via fmt_rate so they always print in 0.00 format). Append it to: (a) the planner log line in make_plan() ('planner: {status} (ctx {n}) ...'), (b) the per-session log line in run_task() ('subtask {tid}, session {n}: ...'), and (c) a new one-line log after each handoff run_session() call in run_task() (handoffs currently log nothing - include their status too). Rates are averages over session wall time; no other behaviour changes.",
+  "files": [
+   "orchestrator.py"
+  ],
+  "acceptance": "python -m py_compile orchestrator.py && findstr /C:\"PROMPT EVALUATION\" orchestrator.py && findstr /C:\"TOKEN GENERATION\" orchestrator.py",
+  "depends_on": [
+   2
+  ],
+  "status": "todo",
+  "attempts": 0
+ },
+ {
+  "id": 4,
+  "title": "Run-wide token totals in SUMMARY and e-mail reports",
+  "goal": "In orchestrator.py accumulate token stats across the whole run: create totals = new_usage_totals() in run(); pass it into make_plan() and run_task(); after every session (work AND handoff) add res['prompt'], res['gen'] and res['seconds'] into it. In run(), print one extra line right before/after the SUMMARY subtask list, starting exactly with 'Tokens this run: PROMPT EVALUATION {p} tok @ {r:.2f} tok/s | TOKEN GENERATION {g} tok @ {r:.2f} tok/s (avg over session wall time)' where r comes from fmt_rate. In finish_task(), add two lines to the task_done/task_blocked e-mail body: 'Prompt evaluation: {p} tok ({r:.2f} tok/s avg)' and 'Token generation: {g} tok ({r:.2f} tok/s avg)' showing run-to-date totals; do the same for the final summary mail in run(). Totals reset on every orchestrator start (no persistence) - that is intended.",
+  "files": [
+   "orchestrator.py"
+  ],
+  "acceptance": "python -m py_compile orchestrator.py && findstr /C:\"Tokens this run\" orchestrator.py",
+  "depends_on": [
+   3
+  ],
+  "status": "todo",
+  "attempts": 0
+ },
+ {
+  "id": 5,
+  "title": "Document the token split output in README.md",
+  "goal": "Update README.md to describe the new behaviour: per-session console lines and the final SUMMARY now show tokens split into PROMPT EVALUATION (sum of usage.input_tokens) and TOKEN GENERATION (sum of usage.output_tokens), each with an average tok/s rate computed over session wall time and printed in 0.00 format; task_done/final e-mails carry the same run-to-date numbers. Add a short subsection (e.g. under 'What is written to the project' or a new 'Token statistics' heading) and mention that totals reset on restart and that zero-usage stream events are skipped. Keep README style/structure unchanged otherwise; do not touch orchestrator.py.",
+  "files": [
+   "README.md"
+  ],
+  "acceptance": "python -m py_compile orchestrator.py && findstr /C:\"tok/s\" README.md",
+  "depends_on": [
+   4
+  ],
+  "status": "todo",
+  "attempts": 0
+ }
+]

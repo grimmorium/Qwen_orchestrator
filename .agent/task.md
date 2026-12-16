@@ -1,0 +1,1 @@
+right now the orchestrator is showing only an total amount of tokens used, is it possible to show the tokens split into PROMPT EVALUATION and TOKEN GENERATION and also add for each of them am average token/sec number in 0.00 format?

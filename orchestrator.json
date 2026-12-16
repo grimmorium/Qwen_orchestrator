@@ -1,6 +1,6 @@
 {
   "context": {
-    "hard_limit": 250000,
+    "hard_limit": 320000,
     "drop_ratio": 0.85
   },
   "qwen": {
