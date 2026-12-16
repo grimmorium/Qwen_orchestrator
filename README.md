@@ -290,6 +290,42 @@ Crashes that kill the process outright (power loss, `taskkill` of the orchestrat
 | `TIMEOUT` | `--max-wall-time` exceeded (exit code 55) | Handoff session, then `resume` |
 | `ERROR` / `CRASHED` | `qwen` failed or produced no result (e.g. model server down) | Wait 30 s, then `resume` |
 
+## Token statistics
+
+The orchestrator parses the `stream-json` output of every session and splits token usage into two
+categories (llama.cpp terminology):
+
+- **PROMPT EVALUATION** - sum of `usage.input_tokens`, i.e. everything that was fed to the model as prompt/context.
+- **TOKEN GENERATION** - sum of `usage.output_tokens`, i.e. what the model generated in reply.
+
+Every session log line (planner, work and handoff) ends with both totals plus an average rate over the
+wall time the session took, printed in `0.00` format:
+
+```
+... | PROMPT EVALUATION: 123456 tok @ 87.42 tok/s | TOKEN GENERATION: 2345 tok @ 9.87 tok/s
+```
+
+At the end of a run, the SUMMARY repeats these numbers as run-wide totals (planner, work and handoff
+sessions all count):
+
+```
+Tokens this run: PROMPT EVALUATION 1234567 tok @ 90.13 tok/s | TOKEN GENERATION 23456 tok @ 10.02 tok/s (avg over session wall time)
+```
+
+The `task_done`, `task_blocked` and `final` e-mails carry the same run-to-date numbers:
+
+```
+Prompt evaluation: 1234567 tok (90.13 tok/s avg)
+Token generation: 23456 tok (10.02 tok/s avg)
+```
+
+Notes:
+
+- The rates are averages over the measured wall time, so they include tool execution and model-server
+  pauses - treat them as a rough throughput indicator rather than pure inference speed.
+- Stream events that report zero usage are skipped when summing.
+- Totals live in memory only and reset every time the orchestrator starts; nothing is persisted between runs.
+
 ## What is written to the project
 
 ```

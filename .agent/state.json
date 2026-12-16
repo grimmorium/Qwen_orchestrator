@@ -1,19 +1,23 @@
 {
   "completed_steps": [
-    "read orchestrator.py structure (helpers, make_plan, finish_task, run_task, run)",
-    "added add_usage(totals, res) helper next to new_usage_totals()",
-    "threaded totals through make_plan()/run_task()/finish_task(); planner, work and handoff sessions all accumulate prompt/gen/seconds",
-    "SUMMARY prints 'Tokens this run: PROMPT EVALUATION ... | TOKEN GENERATION ... (avg over session wall time)' right after the subtask list",
-    "task_done/task_blocked e-mail bodies and the final summary mail gained 'Prompt evaluation:'/'Token generation:' lines with run-to-date totals"
+    "1: Token-rate helpers and unit tests",
+    "2: Collect prompt/gen token totals and wall time in run_session()",
+    "3: Show PROMPT EVALUATION / TOKEN GENERATION rates per session",
+    "4: Run-wide token totals in SUMMARY and e-mail reports",
+    "5: Document the token split output in README.md"
   ],
-  "current_step": "subtask 4 complete and verified (acceptance py_compile+findstr OK, 6 unit tests OK, add_usage smoke OK)",
-  "files_modified": ["orchestrator.py"],
+  "current_step": "none - all planned steps complete",
+  "files_modified": [
+    "README.md"
+  ],
   "decisions": [
-    "totals = new_usage_totals() created in run(); passed into make_plan() and run_task(); finish_task() gained a trailing totals parameter (all 4 call sites updated)",
-    "small helper add_usage(totals, res) used at the 3 session accumulation sites instead of repeating three += lines",
-    "'Tokens this run:' printed with plain print() (log() would prepend a timestamp; requirement says the line starts exactly with that text), placed right after the SUMMARY subtask list",
-    "e-mail/console rates use fmt_rate() output directly - it already returns '0.00' format, so no second :.2f formatting is applied to its result"
+    "Added a '## Token statistics' section between 'Session statuses' and 'What is written to the project'; rest of README untouched",
+    "Documented PROMPT EVALUATION = sum of usage.input_tokens, TOKEN GENERATION = sum of usage.output_tokens; rates are 0.00-format averages over session wall time (includes tool execution)",
+    "Noted that run totals reset on every orchestrator start and zero-usage stream events are skipped when summing",
+    "orchestrator.py not touched (per subtask scope)"
   ],
-  "next_actions": ["subtask 5: document the token split output in README.md"],
-  "pitfalls": [".agent/state.json keeps getting deleted between sessions - recreate it when missing", "fmt_rate() returns a string; never apply :.2f to its result"]
+  "next_actions": [
+    "none - acceptance 'python -m py_compile orchestrator.py && findstr /C:\"tok/s\" README.md' passed with exit code 0"
+  ],
+  "pitfalls": []
 }
